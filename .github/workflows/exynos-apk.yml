@@ -40,7 +40,7 @@ jobs:
       - name: Compile experimental APK
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          ./gradlew --no-daemon -Pdev -PforeverGoRepo=pEEt-ds/ForeverGo testModernDebugUnitTest assembleModernDebug
+          ./gradlew --no-daemon -Pdev -PforeverGoRepo=pEEt-ds/ForeverGo assembleModernDebug
       - name: Verify and stage APK
         run: |
           mkdir -p dist
@@ -52,6 +52,8 @@ jobs:
         with:
           name: ForeverGo-Exynos
           path: dist/
+      - name: Run full automated tests
+        run: ./gradlew --no-daemon -Pdev -PforeverGoRepo=pEEt-ds/ForeverGo testModernDebugUnitTest
       - name: Publish direct phone download
         env:
           GH_TOKEN: ${{ github.token }}
