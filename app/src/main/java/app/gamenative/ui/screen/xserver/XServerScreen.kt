@@ -82,6 +82,8 @@ import app.gamenative.ui.component.LsfgQuickMenuState
 import app.gamenative.ui.component.PerformanceQuickMenuState
 import app.gamenative.ui.component.QuickMenu
 import app.gamenative.ui.component.QuickMenuAction
+import app.gamenative.ui.component.initialFrameCapEnabled
+import app.gamenative.ui.component.initialFrameCapTarget
 import app.gamenative.ui.component.parseBooleanExtra
 import app.gamenative.ui.component.parsePositiveFpsLimit
 import app.gamenative.wow.touch.BatterySaver
@@ -222,13 +224,15 @@ private const val DEFAULT_FPS_LIMITER_TARGET_HZ = 60
 private const val FPS_LIMITER_ENABLED_EXTRA = "fpsLimiterEnabled"
 private const val FPS_LIMITER_TARGET_EXTRA = "fpsLimiterTarget"
 
-// Off unless the player turned it on in the quick menu: WoW then runs up to the display's refresh rate (120 Hz on recent phones).
+// Xclipse starts at 30 FPS to limit heat; the quick menu always overrides these defaults.
+private fun isXclipseContainer(container: Container): Boolean =
+    KeyValueSet(container.getGraphicsDriverConfig()).getBoolean("xclipse", false)
+
 private fun initialFpsLimiterEnabled(container: Container): Boolean =
-    parseBooleanExtra(container.getExtra(FPS_LIMITER_ENABLED_EXTRA)) ?: false
+    initialFrameCapEnabled(container.getExtra(FPS_LIMITER_ENABLED_EXTRA), isXclipseContainer(container))
 
 private fun initialFpsLimiterTarget(container: Container): Int =
-    parsePositiveFpsLimit(container.getExtra(FPS_LIMITER_TARGET_EXTRA))
-        ?: DEFAULT_FPS_LIMITER_TARGET_HZ
+    initialFrameCapTarget(container.getExtra(FPS_LIMITER_TARGET_EXTRA), isXclipseContainer(container), DEFAULT_FPS_LIMITER_TARGET_HZ)
 
 private fun detectMaxRefreshRateHz(context: Context, attachedView: View?): Int {
     val display = attachedView?.display
@@ -2578,7 +2582,7 @@ private fun setupXEnvironment(
 
     ProcessHelper.addDebugCallback { line ->
         app.gamenative.wow.debug.LaunchProbe.onOutput()
-        if (BuildConfig.DEV) app.gamenative.wow.debug.DevLog.wine(line)
+        if (BuildConfig.DEV && foreverGoDebug) app.gamenative.wow.debug.DevLog.wine(line)
         if (captureLogs) {
             logFile?.appendText(line + "\n")
         }
@@ -2626,8 +2630,8 @@ private fun setupXEnvironment(
         envVars.remove("DXVK_FRAME_RATE")
         envVars.remove("VKD3D_FRAME_RATE")
         if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1")
-        // Dev build: DXVK's log goes to stderr only (no files beside the game), where FGDEV-wine streams it.
-        if (BuildConfig.DEV) {
+        // Only opt-in debug sessions stream DXVK output; normal play avoids diagnostic log traffic.
+        if (BuildConfig.DEV && foreverGoDebug) {
             envVars.put("DXVK_LOG_LEVEL", "info")
             envVars.put("DXVK_LOG_PATH", "none")
         }

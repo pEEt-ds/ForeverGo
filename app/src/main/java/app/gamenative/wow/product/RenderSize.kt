@@ -5,7 +5,9 @@ import android.content.Context
 /** The game's resolution, chosen in Settings. [AUTO] keeps the device profile's size; [DEFAULT] until one is picked. */
 enum class RenderSize(val key: String, val label: String, val size: String?) {
     AUTO("auto", "Automatic", null),
+    P450("450", "450p", "800x450"),
     P540("540", "540p", "960x540"),
+    P600("600", "600p", "1066x600"),
     P720("720", "720p", "1280x720"),
     P900("900", "900p", "1600x900"),
     P1080("1080", "1080p", "1920x1080"),
@@ -29,7 +31,8 @@ object RenderSizes {
     var selected: RenderSize = RenderSize.DEFAULT
 
     fun load(context: Context) {
-        selected = RenderSize.fromKey(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+        val key = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        selected = if (key == null && app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".p")) RenderSize.P540 else RenderSize.fromKey(key)
     }
 
     fun save(context: Context, size: RenderSize) {

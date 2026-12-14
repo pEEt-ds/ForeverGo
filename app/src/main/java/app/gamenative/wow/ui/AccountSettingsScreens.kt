@@ -471,7 +471,13 @@ fun SettingsScreen(
                         SettingsPane.Graphics -> {
                             ResolutionSection(launcher)
                             GraphicsDriverSection(launcher)
-                            FrameGenerationSection()
+                            if (launcher.gpu.isXclipse) {
+                                FwSection("Xclipse performance") {
+                                    Text("540p is the balanced starting point. Try 450p if the GPU is struggling. The in-game quick menu starts at a 30 FPS cap; change or disable it there. Frame generation is disabled on this GPU.", style = Fw.Secondary)
+                                }
+                            } else {
+                                FrameGenerationSection()
+                            }
                             BatterySaverSection()
                         }
                         SettingsPane.Troubleshooting -> {

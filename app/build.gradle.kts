@@ -66,7 +66,7 @@ android {
         val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
-        versionCode = 122
+        versionCode = 123
         versionName = "0.0.1-beta.2"
 
         // Key wins (direct), else proxy, else GitHub only.
@@ -78,12 +78,12 @@ android {
         val dev = providers.gradleProperty("dev").isPresent
         buildConfigField("boolean", "DEV", "$dev")
         // Package of the renamed app allowed to import these settings. -Pdev installs beside it.
-        val newPackage = if (dev) "app.forevergo.dev" else "app.forevergo"
+        val newPackage = if (dev) "app.forevergo.p" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo Exynos" else "@string/app_name"
+        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo Exynos Performance" else "@string/app_name"
         if (dev) {
-            applicationIdSuffix = ".x"
-            versionNameSuffix = "-exynos-alpha"
+            applicationIdSuffix = ".p"
+            versionNameSuffix = "-exynos-performance-alpha1"
         }
         val iconValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
         val iconRoundValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher_round"

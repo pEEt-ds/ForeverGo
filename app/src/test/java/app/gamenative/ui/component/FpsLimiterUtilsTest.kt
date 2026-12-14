@@ -6,6 +6,16 @@ import org.junit.Test
 
 class FpsLimiterUtilsTest {
 
+    @Test
+    fun xclipseDefaultCapIsThirtyAndPlayerOverridesWin() {
+        assertTrue(initialFrameCapEnabled(null, true))
+        assertEquals(30, initialFrameCapTarget(null, true))
+        assertEquals(false, initialFrameCapEnabled("false", true))
+        assertEquals(45, initialFrameCapTarget("45", true))
+        assertEquals(false, initialFrameCapEnabled(null, false))
+        assertEquals(60, initialFrameCapTarget(null, false))
+    }
+
     // ── fpsLimiterSteps ──────────────────────────────────────────────────────
 
     @Test

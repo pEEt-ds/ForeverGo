@@ -7,6 +7,14 @@ import org.junit.Test
 class RenderSizeTest {
 
     @Test
+    fun performanceResolutionsKeepTheRequestedPixelBudget() {
+        assertEquals("800x450", renderSize(RenderSize.P450, "960x540", 1600, 900))
+        assertEquals("1066x600", renderSize(RenderSize.P600, "960x540", 16, 9))
+        assertEquals(RenderSize.P450, RenderSize.fromKey("450"))
+        assertEquals(RenderSize.P600, RenderSize.fromKey("600"))
+    }
+
+    @Test
     fun automaticKeepsTheDeviceProfile() {
         assertEquals("1280x720", renderSize(RenderSize.AUTO, "1280x720", 1920, 1080))
         assertEquals("1920x1080", renderSize(RenderSize.AUTO, "1920x1080", 1920, 1080))

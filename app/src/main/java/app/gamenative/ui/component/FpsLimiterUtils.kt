@@ -11,6 +11,12 @@ internal fun parseBooleanExtra(value: String): Boolean? =
         else -> null
     }
 
+internal fun initialFrameCapEnabled(saved: String?, xclipse: Boolean): Boolean =
+    saved?.let(::parseBooleanExtra) ?: xclipse
+
+internal fun initialFrameCapTarget(saved: String?, xclipse: Boolean, normalDefault: Int = 60): Int =
+    saved?.let(::parsePositiveFpsLimit) ?: if (xclipse) 30 else normalDefault
+
 internal fun fpsLimiterSteps(maxFps: Int): List<Int> {
     val sanitizedMax = maxFps.coerceAtLeast(5)
     val flooredMax = (sanitizedMax / 5) * 5

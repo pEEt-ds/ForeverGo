@@ -30,8 +30,8 @@ class DevLogTest {
 
     @Test
     fun onlyTheDevBuildLogs() {
-        // The normal build has DEV off; -Pdev selects this fork’s separate .x package.
-        assertEquals(BuildConfig.APPLICATION_ID == "app.wowforeverytouch.x", BuildConfig.DEV)
+        // The normal build has DEV off; -Pdev selects this performance fork’s separate .p package.
+        assertEquals(BuildConfig.APPLICATION_ID == "app.wowforeverytouch.p", BuildConfig.DEV)
     }
 
     @Test
