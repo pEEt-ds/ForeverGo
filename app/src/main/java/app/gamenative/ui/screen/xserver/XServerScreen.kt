@@ -3745,7 +3745,7 @@ private suspend fun extractGraphicsDriverFiles(
                 Log.d("XServerDisplayActivity", "First time container boot, extracting extra_libs.tzst")
                 extractGraphicsDriverComponent(context, "extra_libs", rootDir!!)
                 val renderer = GPUInformation.getRenderer(null, null)
-                if (container.wineVersion.contains("arm64ec") && renderer?.contains("Mali") != true) {
+                if (container.wineVersion.contains("arm64ec") && !graphicsDriverConfig.getBoolean("xclipse", false) && renderer?.contains("Mali") != true) {
                     extractGraphicsDriverComponent(
                         context,
                         "zink_dlls",
@@ -3755,16 +3755,17 @@ private suspend fun extractGraphicsDriverFiles(
             }
         }
 
-        if (adrenoToolsDriverId !== "System") {
+        if (adrenoToolsDriverId != "System") {
             val adrenotoolsManager: AdrenotoolsManager = AdrenotoolsManager(context)
             adrenotoolsManager.setDriverById(envVars, imageFs, adrenoToolsDriverId)
         }
 
-        var vulkanVersion = graphicsDriverConfig.get("vulkanVersion") ?: "1.0"
-        val vulkanVersionPatch = GPUHelper.vkVersionPatch()
-
-        vulkanVersion = "$vulkanVersion.$vulkanVersionPatch"
-        envVars.put("WRAPPER_VK_VERSION", vulkanVersion)
+        if (!graphicsDriverConfig.getBoolean("xclipse", false)) {
+            var vulkanVersion = graphicsDriverConfig.get("vulkanVersion") ?: "1.0"
+            val vulkanVersionPatch = GPUHelper.vkVersionPatch()
+            vulkanVersion = "$vulkanVersion.$vulkanVersionPatch"
+            envVars.put("WRAPPER_VK_VERSION", vulkanVersion)
+        }
 
         val blacklistedExtensions: String? = graphicsDriverConfig.get("blacklistedExtensions")
         envVars.put("WRAPPER_EXTENSION_BLACKLIST", blacklistedExtensions)
@@ -3817,6 +3818,7 @@ private suspend fun extractGraphicsDriverFiles(
                 }
                 envVars.put("WRAPPER_EMULATE_BCN", "2");
             }
+            "none" -> envVars.put("WRAPPER_EMULATE_BCN", "0")
             "none" -> envVars.put("WRAPPER_EMULATE_BCN", "0")
             else -> envVars.put("WRAPPER_EMULATE_BCN", "1")
         }

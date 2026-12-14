@@ -8,6 +8,18 @@ import org.junit.Test
 class GpuProfileTest {
 
     @Test
+    fun xclipse920UsesBundledRadvAndDisablesBcnEmulation() {
+        assertTrue(isXclipse920("Samsung Xclipse 920", "", ""))
+        assertTrue(isXclipse920("", "Exynos 2200", "SM-S908B"))
+        assertFalse(isXclipse920("Adreno (TM) 730", "SM8450", "SM-S908U"))
+        assertFalse(isXclipse920("Samsung Xclipse 940", "Exynos 2400", "SM-S921B"))
+        assertEquals(XCLIPSE_DRIVER, GpuProfile.XCLIPSE.driver)
+        assertEquals("960x540", GpuProfile.XCLIPSE.screenSize)
+        assertTrue(graphicsDriverConfig(GpuProfile.XCLIPSE).contains("bcnEmulation=none"))
+        assertTrue(graphicsDriverConfig(GpuProfile.XCLIPSE).contains("xclipse=1"))
+    }
+
+    @Test
     fun questThreeAndThreeSAreDetected() {
         assertTrue(isMetaQuest3("Oculus", "Quest 3", "SXR2230P"))
         assertTrue(isMetaQuest3("Oculus", "Quest 3S", "SXR2230P"))

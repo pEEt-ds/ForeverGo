@@ -104,6 +104,7 @@ internal class StorageAccessDeniedException(cause: Throwable) : Exception(cause)
 internal fun Throwable.isPermissionDenied() =
     message?.let { "EPERM" in it || "Operation not permitted" in it } == true
 
+internal const val XCLIPSE_DRIVER = "RADV-Xclipse"
 internal const val DEFAULT_DRIVER = "Turnip-WoW-26.3.2-kgsl"
 internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
@@ -118,6 +119,7 @@ internal data class GpuProfile(
     val edition: String,
     /** MB of video memory the game is told it has; 0 leaves it to the driver. */
     val maxDeviceMemory: Int = 0,
+    val isXclipse: Boolean = false,
 ) {
     companion object {
         val ADRENO_740 = GpuProfile(DEFAULT_DRIVER, "noconform", "1920x1080", "Adreno 740", "Snapdragon 8 Series / Adreno 740")
@@ -147,7 +149,10 @@ internal data class GpuProfile(
          */
         val ADRENO_85X = GpuProfile("System", "", "1280x720", "Adreno 850", "Adreno 850 or newer")
 
+        val XCLIPSE = GpuProfile(XCLIPSE_DRIVER, "", "960x540", "Xclipse 920 (experimental)", "Exynos 2200 / Xclipse 920", isXclipse = true)
+
         fun detect(context: Context) = when {
+            isXclipse920(runCatching { GPUInformation.getRenderer(context) }.getOrNull().orEmpty(), if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else "", Build.MODEL) -> XCLIPSE
             isMetaQuest3(Build.MANUFACTURER, Build.MODEL, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else "") -> QUEST
             isAdreno85x(runCatching { GPUInformation.getRenderer(context) }.getOrNull().orEmpty()) -> ADRENO_85X
             isAdreno8xxDevice(context) -> ADRENO_8XX
@@ -175,7 +180,8 @@ internal data class GpuProfile(
  * The pixel count stays the same as [baseSize], so GPU cost matches the 16:9 default.
  */
 internal fun graphicsDriverConfig(gpu: GpuProfile): String =
-    "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=auto,quality=high" +
+    "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=${if (gpu.isXclipse && gpu.driver == XCLIPSE_DRIVER) "none" else "auto"},quality=high" +
+        (if (gpu.isXclipse) ",xclipse=1,gpuName=Device,presentMode=fifo" else "") +
         (if (gpu.maxDeviceMemory > 0) ",maxDeviceMemory=${gpu.maxDeviceMemory}" else "")
 
 /**
@@ -198,6 +204,11 @@ internal fun fitsSocketPath(path: String) = path.toByteArray(Charsets.UTF_8).siz
 internal fun isAdreno85x(renderer: String): Boolean = Regex("""adreno\D*8[5-9]\d\b""", RegexOption.IGNORE_CASE).containsMatchIn(renderer)
 
 /** An Adreno 722, from the renderer name ("Adreno (TM) 722"). */
+internal fun isXclipse920(renderer: String, soc: String, model: String): Boolean =
+    Regex("""xclipse\D*920\b""", RegexOption.IGNORE_CASE).containsMatchIn(renderer) ||
+        (soc.contains("2200", ignoreCase = true) && !renderer.contains("Adreno", ignoreCase = true)) ||
+        (model.equals("SM-S908B", ignoreCase = true) && !renderer.contains("Adreno", ignoreCase = true))
+
 internal fun isAdreno722(renderer: String): Boolean = Regex("""adreno\D*722\b""", RegexOption.IGNORE_CASE).containsMatchIn(renderer)
 
 /** Meta Quest 3 or 3S: Oculus hardware with the Snapdragon XR2 Gen 2 (SXR2230P). */
@@ -247,6 +258,10 @@ internal fun prepareLaunch(
     // Linux, so the game would close as it opens its window (#70). Say so instead.
     check(fitsSocketPath(xSocketPath(ImageFs.find(context).rootDir))) { context.getString(R.string.fw_adopted_storage_path_too_long) }
     installBundledComponents(context, onStatus)
+    if (gpu.isXclipse) {
+        installDriver(context, XCLIPSE_DRIVER, "radv-xclipse.zip", onStatus)
+        check(File(context.filesDir, "contents/adrenotools/$XCLIPSE_DRIVER/vulkan.radeon.so").isFile) { "Bundled Xclipse driver missing" }
+    }
 
     check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
     val touch = product == WowProduct.FOREVER
@@ -314,7 +329,7 @@ internal fun prepareLaunch(
     // Frame generation follows Settings; the in-game menu's own LSFG choices stay in the container.
     containerManager.getContainerById(CONTAINER_ID)?.apply {
         // A Lossless.dll without the shaders would make the frame-generation layer close the game, so it's left out.
-        val frameGeneration = FrameGeneration.isArmed(context) && (FrameGeneration.hasShaders(context) || run {
+        val frameGeneration = !gpu.isXclipse && FrameGeneration.isArmed(context) && (FrameGeneration.hasShaders(context) || run {
             Timber.w("Frame generation skipped: Lossless.dll is missing its shaders")
             app.gamenative.ui.util.SnackbarManager.show(
                 context.getString(R.string.fw_frame_generation_session_missing_shaders),
@@ -335,8 +350,8 @@ internal fun prepareLaunch(
 }
 
 private fun containerConfig(gameRoot: File, product: WowProduct, gpu: GpuProfile, screenSize: String): JSONObject {
-    val samsungEnv = if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) " FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1" else ""
-    val envVars = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=0 MESA_VK_WSI_PRESENT_MODE=mailbox${if (gpu.tuDebug.isNotEmpty()) " TU_DEBUG=${gpu.tuDebug}" else ""} VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144$samsungEnv"
+    val samsungEnv = if (!gpu.isXclipse && Build.MANUFACTURER.equals("samsung", ignoreCase = true)) " FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1" else ""
+    val envVars = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=0 MESA_VK_WSI_PRESENT_MODE=${if (gpu.isXclipse) "fifo" else "mailbox"}${if (gpu.tuDebug.isNotEmpty()) " TU_DEBUG=${gpu.tuDebug}" else ""} VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144$samsungEnv"
     return JSONObject().apply {
         put("id", CONTAINER_ID)
         put("name", "WoW Forever")
