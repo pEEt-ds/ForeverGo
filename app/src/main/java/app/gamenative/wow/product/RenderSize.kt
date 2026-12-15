@@ -32,7 +32,7 @@ object RenderSizes {
 
     fun load(context: Context) {
         val key = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-        selected = if (key == null && app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".p")) RenderSize.P540 else RenderSize.fromKey(key)
+        selected = if (key == null && app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".s")) RenderSize.P540 else RenderSize.fromKey(key)
     }
 
     fun save(context: Context, size: RenderSize) {

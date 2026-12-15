@@ -4,6 +4,7 @@ import android.content.Context
 import app.gamenative.ui.screen.wow.ADRENO_8XX_DRIVER
 import app.gamenative.ui.screen.wow.DEFAULT_DRIVER
 import app.gamenative.ui.screen.wow.XCLIPSE_DRIVER
+import app.gamenative.ui.screen.wow.XCLIPSE_PREVIOUS_DRIVER
 import app.gamenative.ui.screen.wow.GpuProfile
 import java.io.File
 import java.io.InputStream
@@ -22,6 +23,7 @@ object GraphicsDrivers {
 
     /** The drivers the app ships or the device has, in the order Settings lists them. */
     val BUILT_IN = listOf(DEFAULT_DRIVER, ADRENO_8XX_DRIVER, SYSTEM)
+    private val XCLIPSE_BUILT_IN = listOf(XCLIPSE_DRIVER, XCLIPSE_PREVIOUS_DRIVER)
 
     enum class ImportResult { OK, NOT_A_DRIVER, NAME_TAKEN, TOO_LARGE, FAILED }
 
@@ -60,9 +62,9 @@ object GraphicsDrivers {
     fun list(context: Context): List<Driver> = list(driversDir(context))
 
     internal fun list(dir: File): List<Driver> {
-        val builtIn = (BUILT_IN + listOf(XCLIPSE_DRIVER).filter { isInstalled(dir, it) }).map { Driver(it, if (it == SYSTEM) "" else meta(File(dir, it))?.optString("driverVersion").orEmpty(), added = false) }
+        val builtIn = (BUILT_IN + XCLIPSE_BUILT_IN.filter { isInstalled(dir, it) }).map { Driver(it, if (it == SYSTEM) "" else meta(File(dir, it))?.optString("driverVersion").orEmpty(), added = false) }
         val added = dir.listFiles().orEmpty()
-            .filter { it.isDirectory && it.name !in BUILT_IN && it.name != XCLIPSE_DRIVER && SAFE_NAME.matches(it.name) && isInstalled(dir, it.name) }
+            .filter { it.isDirectory && it.name !in BUILT_IN && it.name !in XCLIPSE_BUILT_IN && SAFE_NAME.matches(it.name) && isInstalled(dir, it.name) }
             .sortedBy { it.name.lowercase() }
             .map { Driver(it.name, meta(it)?.optString("driverVersion").orEmpty(), added = true) }
         return builtIn + added
@@ -85,7 +87,7 @@ object GraphicsDrivers {
             if (!SAFE_NAME.matches(name) || library.isEmpty() || '/' in library || !File(root, library).isFile) {
                 return ImportResult.NOT_A_DRIVER to null
             }
-            if (name in BUILT_IN || name == XCLIPSE_DRIVER) return ImportResult.NAME_TAKEN to name
+            if (name in BUILT_IN || name in XCLIPSE_BUILT_IN) return ImportResult.NAME_TAKEN to name
             val target = File(dir, name)
             // Adding a driver again replaces it; it can only be one of the added ones here.
             if (target.exists()) target.deleteRecursively()
@@ -109,7 +111,7 @@ object GraphicsDrivers {
     }
 
     internal fun remove(dir: File, name: String): Boolean {
-        if (name in BUILT_IN || name == XCLIPSE_DRIVER || !SAFE_NAME.matches(name)) return false
+        if (name in BUILT_IN || name in XCLIPSE_BUILT_IN || !SAFE_NAME.matches(name)) return false
         val target = File(dir, name)
         if (target.parentFile?.canonicalFile != dir.canonicalFile || !target.isDirectory) return false
         return target.deleteRecursively()

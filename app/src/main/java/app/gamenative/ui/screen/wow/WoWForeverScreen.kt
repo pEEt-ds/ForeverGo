@@ -105,6 +105,7 @@ internal fun Throwable.isPermissionDenied() =
     message?.let { "EPERM" in it || "Operation not permitted" in it } == true
 
 internal const val XCLIPSE_DRIVER = "RADV-Xclipse"
+internal const val XCLIPSE_PREVIOUS_DRIVER = "RADV-Xclipse-1.9.0"
 internal const val DEFAULT_DRIVER = "Turnip-WoW-26.3.2-kgsl"
 internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
@@ -179,9 +180,9 @@ internal data class GpuProfile(
  * non-16:9 screens (e.g. a foldable's near-square inner display) instead of being letterboxed.
  * The pixel count stays the same as [baseSize], so GPU cost matches the 16:9 default.
  */
-internal fun graphicsDriverConfig(gpu: GpuProfile): String =
-    "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=${if (gpu.isXclipse && gpu.driver == XCLIPSE_DRIVER) "none" else "auto"},quality=high" +
-        (if (gpu.isXclipse) ",xclipse=1,gpuName=Device,presentMode=fifo" else "") +
+internal fun graphicsDriverConfig(gpu: GpuProfile, sync: XclipseSyncMode = XclipseSyncMode.BALANCED): String =
+    "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=${if (gpu.isXclipse && gpu.driver.startsWith("RADV", ignoreCase = true)) "none" else "auto"},quality=high" +
+        (if (gpu.isXclipse) ",xclipse=1,gpuName=Device,presentMode=fifo,syncFrame=${if (sync.forcePresentSync) 1 else 0},disablePresentWait=0" else "") +
         (if (gpu.maxDeviceMemory > 0) ",maxDeviceMemory=${gpu.maxDeviceMemory}" else "")
 
 /**
@@ -260,6 +261,7 @@ internal fun prepareLaunch(
     installBundledComponents(context, onStatus)
     if (gpu.isXclipse) {
         installDriver(context, XCLIPSE_DRIVER, "radv-xclipse.zip", onStatus)
+        installDriver(context, XCLIPSE_PREVIOUS_DRIVER, "radv-xclipse-previous.zip", onStatus)
         check(File(context.filesDir, "contents/adrenotools/$XCLIPSE_DRIVER/vulkan.radeon.so").isFile) { "Bundled Xclipse driver missing" }
     }
 
@@ -309,7 +311,9 @@ internal fun prepareLaunch(
         log.launch("profile=$launchGpu detected=${gpu.driver} resolution=$screenSize")
         log.launch("driver=${launchGpu.driver} driverVersion=${log.driverVersion(context, launchGpu.driver)} proton=$PROTON_VERSION dxvk=$DXVK_VERSION")
     }
-    val config = containerConfig(gameRoot, product, launchGpu, screenSize)
+    val sync = if (gpu.isXclipse) XclipseSyncSettings.load(context) else XclipseSyncMode.ORIGINAL
+    Timber.i("Xclipse synchronization: ${sync.key}")
+    val config = containerConfig(gameRoot, product, launchGpu, screenSize, sync)
     val container = containerManager.getContainerById(CONTAINER_ID)
     if (touch) {
         config.put("touchscreenMode", true)
@@ -349,9 +353,9 @@ internal fun prepareLaunch(
     return CONTAINER_ID
 }
 
-private fun containerConfig(gameRoot: File, product: WowProduct, gpu: GpuProfile, screenSize: String): JSONObject {
+private fun containerConfig(gameRoot: File, product: WowProduct, gpu: GpuProfile, screenSize: String, sync: XclipseSyncMode): JSONObject {
     val samsungEnv = if (!gpu.isXclipse && Build.MANUFACTURER.equals("samsung", ignoreCase = true)) " FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1" else ""
-    val envVars = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=${if (gpu.isXclipse) "1GB" else "512MB"} mesa_glthread=true WINEESYNC=0 MESA_VK_WSI_PRESENT_MODE=${if (gpu.isXclipse) "fifo" else "mailbox"}${if (gpu.tuDebug.isNotEmpty()) " TU_DEBUG=${gpu.tuDebug}" else ""} VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144$samsungEnv"
+    val envVars = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=${if (gpu.isXclipse) "1GB" else "512MB"} mesa_glthread=true WINEESYNC=0 MESA_VK_WSI_PRESENT_MODE=${if (gpu.isXclipse) "fifo" else "mailbox"}${if (gpu.tuDebug.isNotEmpty()) " TU_DEBUG=${gpu.tuDebug}" else ""} VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144$samsungEnv${if (gpu.isXclipse && sync.strictShaders && gpu.driver.startsWith("RADV", ignoreCase = true)) " RADV_DEBUG=syncshaders" else ""}"
     return JSONObject().apply {
         put("id", CONTAINER_ID)
         put("name", "WoW Forever")
@@ -359,10 +363,14 @@ private fun containerConfig(gameRoot: File, product: WowProduct, gpu: GpuProfile
         put("envVars", envVars)
         put("graphicsDriver", "Wrapper")
         put("graphicsDriverVersion", gpu.driver)
-        put("graphicsDriverConfig", graphicsDriverConfig(gpu))
+        put("graphicsDriverConfig", graphicsDriverConfig(gpu, sync))
+        if (gpu.isXclipse) {
+            put("useDRI3", !sync.softwareWsi)
+            put("rendererPresentMode", "fifo")
+        }
         put("displayRenderer", "vulkan")
         put("dxwrapper", "dxvk-$DXVK_VERSION-1")
-        put("dxwrapperConfig", "version=$DXVK_VERSION-1")
+        put("dxwrapperConfig", "version=$DXVK_VERSION-1" + if (gpu.isXclipse && sync.lowQueue) ",maxFrameLatency=2" else "")
         put("wineVersion", "$PROTON_VERSION-1")
         put("containerVariant", "bionic")
         put("fexcoreVersion", "2609-0")

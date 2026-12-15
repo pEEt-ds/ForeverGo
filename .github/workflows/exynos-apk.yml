@@ -1,8 +1,8 @@
-name: Build ForeverGo Exynos Performance APK
+name: Build ForeverGo Exynos Smooth APK
 on:
   workflow_dispatch:
   push:
-    branches: [exynos-performance]
+    branches: [exynos-smooth]
     paths:
       - '.github/workflows/exynos-apk.yml'
       - 'app/**'
@@ -44,13 +44,13 @@ jobs:
       - name: Verify and stage APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk dist/ForeverGo-Exynos-Performance.apk
+          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk dist/ForeverGo-Exynos-Smooth.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs dist/ForeverGo-Exynos-Performance.apk
-          (cd dist && sha256sum ForeverGo-Exynos-Performance.apk > ForeverGo-Exynos-Performance.apk.sha256)
+          "$APKSIGNER" verify --print-certs dist/ForeverGo-Exynos-Smooth.apk
+          (cd dist && sha256sum ForeverGo-Exynos-Smooth.apk > ForeverGo-Exynos-Smooth.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: ForeverGo-Exynos-Performance
+          name: ForeverGo-Exynos-Smooth
           path: dist/
       - name: Run full automated tests
         run: ./gradlew --no-daemon -Pdev -PforeverGoRepo=pEEt-ds/ForeverGo testModernDebugUnitTest
@@ -58,4 +58,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "exynos-perf-alpha-$GITHUB_RUN_NUMBER" --target "$GITHUB_SHA" --prerelease --title "ForeverGo Exynos Performance Alpha $GITHUB_RUN_NUMBER" --notes "Experimental side-by-side Xclipse 920 performance build. New 450p/600p options, 30 FPS default cap, 1 GB shader cache, opt-in verbose logging. Not device-benchmarked. Debug signed; future updates may require reinstalling this performance app. Keep the original .x APK installed." dist/ForeverGo-Exynos-Performance.apk dist/ForeverGo-Exynos-Performance.apk.sha256
+          gh release create "exynos-smooth-alpha-$GITHUB_RUN_NUMBER" --target "$GITHUB_SHA" --prerelease --title "ForeverGo Exynos Smooth Alpha $GITHUB_RUN_NUMBER" --notes "Experimental side-by-side Xclipse synchronization build. Balanced forced present sync, reversible original/strict shader/copy modes, alternative RADV 1.9.0. Not device-tested. Keep earlier apps installed; use the existing WoW folder." dist/ForeverGo-Exynos-Smooth.apk dist/ForeverGo-Exynos-Smooth.apk.sha256

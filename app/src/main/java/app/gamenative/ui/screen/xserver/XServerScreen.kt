@@ -3795,7 +3795,7 @@ private suspend fun extractGraphicsDriverFiles(
         envVars.put("WRAPPER_RESOURCE_TYPE", resourceType)
 
         val syncFrame = graphicsDriverConfig.get("syncFrame")
-        if (syncFrame == "1") envVars.put("MESA_VK_WSI_DEBUG", "forcesync")
+        if (syncFrame == "1") envVars.put("MESA_VK_WSI_DEBUG", if (useDRI3) "forcesync" else "sw,forcesync")
 
         val disablePresentWait = graphicsDriverConfig.get("disablePresentWait")
         envVars.put("WRAPPER_DISABLE_PRESENT_WAIT", disablePresentWait)
@@ -3822,7 +3822,6 @@ private suspend fun extractGraphicsDriverFiles(
                 }
                 envVars.put("WRAPPER_EMULATE_BCN", "2");
             }
-            "none" -> envVars.put("WRAPPER_EMULATE_BCN", "0")
             "none" -> envVars.put("WRAPPER_EMULATE_BCN", "0")
             else -> envVars.put("WRAPPER_EMULATE_BCN", "1")
         }

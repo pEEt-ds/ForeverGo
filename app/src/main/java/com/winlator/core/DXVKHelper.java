@@ -30,6 +30,11 @@ public class DXVKHelper {
             content += "dxgi.maxSharedMemory = "+maxDeviceMemory+"\n";
         }
 
+        String maxFrameLatency = config.get("maxFrameLatency");
+        if ("1".equals(maxFrameLatency) || "2".equals(maxFrameLatency) || "3".equals(maxFrameLatency)) {
+            content += "dxgi.maxFrameLatency = "+maxFrameLatency+"\n";
+        }
+
         String maxFeatureLevel = config.get("maxFeatureLevel");
         if (!maxFeatureLevel.isEmpty() && !maxFeatureLevel.equals("0")) {
             content += "d3d11.maxFeatureLevel = "+maxFeatureLevel+"\n";

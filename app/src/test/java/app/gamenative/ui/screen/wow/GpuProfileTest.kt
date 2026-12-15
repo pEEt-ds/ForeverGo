@@ -8,6 +8,20 @@ import org.junit.Test
 class GpuProfileTest {
 
     @Test
+    fun xclipseSyncModesAndPreviousDriverAreReversible() {
+        val gpu = GpuProfile.XCLIPSE
+        assertTrue(graphicsDriverConfig(gpu, XclipseSyncMode.BALANCED).contains("syncFrame=1"))
+        assertTrue(graphicsDriverConfig(gpu, XclipseSyncMode.ORIGINAL).contains("syncFrame=0"))
+        assertTrue(graphicsDriverConfig(gpu.copy(driver = XCLIPSE_PREVIOUS_DRIVER)).contains("bcnEmulation=none"))
+        assertTrue(graphicsDriverConfig(gpu.copy(driver = "System")).contains("bcnEmulation=auto"))
+        assertTrue(XclipseSyncMode.COPY.softwareWsi)
+        assertTrue(XclipseSyncMode.SHADER.strictShaders)
+        assertFalse(XclipseSyncMode.ORIGINAL.lowQueue)
+        assertEquals(XclipseSyncMode.BALANCED, XclipseSyncMode.fromKey(null))
+        assertEquals(XclipseSyncMode.ORIGINAL, XclipseSyncMode.fromKey("original"))
+    }
+
+    @Test
     fun xclipse920UsesBundledRadvAndDisablesBcnEmulation() {
         assertTrue(isXclipse920("Samsung Xclipse 920", "", ""))
         assertTrue(isXclipse920("", "Exynos 2200", "SM-S908B"))

@@ -472,6 +472,7 @@ fun SettingsScreen(
                             ResolutionSection(launcher)
                             GraphicsDriverSection(launcher)
                             if (launcher.gpu.isXclipse) {
+                                XclipseSyncSection()
                                 FwSection("Xclipse performance") {
                                     Text("540p is the balanced starting point. Try 450p if the GPU is struggling. The in-game quick menu starts at a 30 FPS cap; change or disable it there. Frame generation is disabled on this GPU.", style = Fw.Secondary)
                                 }
@@ -1151,6 +1152,29 @@ private fun StickDeadzoneRow(enabled: Boolean) {
             valueLabel = "$percent%",
             modifier = Modifier.width(200.dp),
         )
+    }
+}
+
+@Composable
+private fun XclipseSyncSection() {
+    val context = LocalContext.current
+    var current by remember { mutableStateOf(app.gamenative.ui.screen.wow.XclipseSyncSettings.load(context)) }
+    FwSection("Xclipse frame synchronization") {
+        Text("If characters or frames jump, try Balanced first. Changes apply when you exit and relaunch the game.", style = Fw.Secondary)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            app.gamenative.ui.screen.wow.XclipseSyncMode.entries.forEach { mode ->
+                FwRow(selected = mode == current, onClick = {
+                    app.gamenative.ui.screen.wow.XclipseSyncSettings.save(context, mode)
+                    current = mode
+                }) {
+                    Column(Modifier.weight(1f)) {
+                        Text(mode.label, style = Fw.Text)
+                        Text(mode.description, style = Fw.Secondary)
+                    }
+                    if (mode == current) Text(stringResource(R.string.fw_selected), style = Fw.Data.copy(color = Fw.Brass))
+                }
+            }
+        }
     }
 }
 
